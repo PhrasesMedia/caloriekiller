@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Calorie Killer</title>
+  <meta name="description" content="Calorie Killer — stopwatch in a circle with a simple ‘Next up’ target." />
+  <style>
+    :root{
+      --bg0:#070b12;
+      --bg1:#0a1322;
+
+      --text:#eaf0ff;
+      --muted:#b7c6ea;
+      --muted2:#92a4cf;
+
+      --border: rgba(255,255,255,.11);
+      --cardTop: rgba(255,255,255,.07);
+      --cardBot: rgba(255,255,255,.04);
+
+      --accent:#22c55e;
+      --accent2:#7c3aed;
+      --warn:#f59e0b;
+
+      --shadow: 0 18px 50px rgba(0,0,0,.45);
+
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1100px 550px at 15% -10%, rgba(124,58,237,.25), transparent 55%),
+        radial-gradient(900px 520px at 85% 0%, rgba(34,197,94,.18), transparent 55%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      overflow-x:hidden;
+    }
+
+    .wrap{
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px;
+      min-height: 100%;
+      display:flex;
+      flex-direction: column;
+    }
+
+    header{
+      display:flex;
+      gap: 12px;
+      align-items:center;
+      margin: 8px 0 16px;
+    }
+    .logo{
+      width:40px;height:40px;border-radius: 14px;
+      background:
+        radial-gradient(14px 14px at 30% 30%, rgba(255,255,255,.30), transparent 55%),
+        linear-gradient(135deg, rgba(34,197,94,.95), rgba(124,58,237,.75));
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255,255,255,.14);
+      display:grid; place-items:center;
+      font-family: var(--mono);
+      font-weight: 900;
+      letter-spacing:.5px;
+      font-size: 12px;
+    }
+    .titleWrap h1{ margin:0; font-size: 18px; line-height: 1.1; }
+    .titleWrap p{ margin:4px 0 0; color: var(--muted); font-size: 12px; }
+
+    .main{
+      flex:1;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 860px){
+      .main{ grid-template-columns: 1fr; align-items: start; }
+    }
+
+    /* ---- Circle stopwatch ---- */
+    .circleCard{
+      display:flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .circle{
+      width: min(420px, 88vw);
+      aspect-ratio: 1 / 1;
+      border-radius: 999px;
+      position: relative;
+      background: linear-gradient(180deg, var(--cardTop), var(--cardBot));
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      display:grid;
+      place-items:center;
+      user-select:none;
+      cursor:pointer;
+    }
+
+    .circle::before{
+      content:"";
+      position:absolute;
+      inset:-1px;
+      background:
+        radial-gradient(540px 320px at 30% 0%, rgba(34,197,94,.15), transparent 55%),
+        radial-gradient(540px 320px at 70% 100%, rgba(124,58,237,.12), transparent 55%);
+      pointer-events:none;
+    }
+
+    /* progress ring */
+    .ring{
+      position:absolute;
+      inset: 14px;
+      border-radius: 999px;
+      background: conic-gradient(var(--accent) var(--p, 0deg), rgba(255,255,255,.06) 0);
+      filter: drop-shadow(0 10px 28px rgba(0,0,0,.25));
+      border: 1px solid rgba(255,255,255,.10);
+    }
+    .ring::after{
+      content:"";
+      position:absolute;
+      inset: 14px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.18);
+      border: 1px solid rgba(255,255,255,.08);
+    }
+
+    .center{
+      position: relative;
+      z-index: 2;
+      text-align:center;
+      padding: 14px;
+      width: 100%;
+    }
+
+    .time{
+      font-family: var(--mono);
+      font-size: clamp(38px, 5vw, 54px);
+      font-weight: 900;
+      letter-spacing: .8px;
+      margin: 0;
+      line-height: 1;
+    }
+
+    .burned{
+      margin-top: 10px;
+      color: var(--muted2);
+      font-family: var(--mono);
+      font-size: 13px;
+      display:flex;
+      justify-content:center;
+      gap: 10px;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+    .burned strong{
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .tapHint{
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .controls{
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items:center;
+    }
+
+    .btn{
+      cursor:pointer;
+      border: 1px solid rgba(255,255,255,.14);
+      background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 14px;
+      transition: transform .12s ease, border-color .12s ease, opacity .12s ease;
+      box-shadow: 0 12px 30px rgba(0,0,0,.30);
+      font-size: 13px;
+      display:inline-flex;
+      gap: 8px;
+      align-items:center;
+      user-select:none;
+    }
+    .btn:hover{ transform: translateY(-1px); border-color: rgba(255,255,255,.22); }
+    .btn:active{ transform: translateY(0px); opacity:.92; }
+
+    .btnPrimary{
+      background: linear-gradient(180deg, rgba(34,197,94,.30), rgba(255,255,255,.04));
+      border-color: rgba(34,197,94,.35);
+    }
+
+    /* ---- Right: Next up ---- */
+    .nextCard{
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--cardTop), var(--cardBot));
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      position: relative;
+      overflow:hidden;
+      min-height: 220px;
+    }
+    .nextCard::before{
+      content:"";
+      position:absolute;
+      inset:-1px;
+      background: radial-gradient(900px 240px at 30% 0%, rgba(124,58,237,.14), transparent 55%);
+      pointer-events:none;
+    }
+    .nextInner{ position: relative; }
+
+    .nextTitle{
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .nextTitle h2{
+      margin:0;
+      font-size: 14px;
+      letter-spacing: .2px;
+      color: #fff;
+    }
+    .pill{
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--muted2);
+      font-size: 12px;
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+
+    .nextBox{
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.16);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .nextName{
+      display:flex;
+      gap: 10px;
+      align-items:flex-start;
+    }
+    .badge{
+      width: 30px; height: 30px;
+      border-radius: 12px;
+      display:grid;
+      place-items:center;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      font-size: 14px;
+      flex: 0 0 auto;
+      margin-top: 2px;
+    }
+
+    .nextMeta{
+      flex:1 1 auto;
+      min-width: 0;
+    }
+    .nextMeta .name{
+      margin:0;
+      font-weight: 900;
+      font-size: 14px;
+    }
+    .nextMeta .desc{
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .nextStats{
+      margin-top: 12px;
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stat{
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      color: var(--muted2);
+      font-size: 12px;
+    }
+    .stat strong{ color: var(--text); }
+
+    .inputs{
+      margin-top: 12px;
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items:center;
+      color: var(--muted2);
+      font-size: 12px;
+    }
+    .inputs label{
+      display:flex;
+      align-items:center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.14);
+      font-family: var(--mono);
+    }
+    input[type="number"]{
+      width: 92px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 9px;
+      font-size: 13px;
+      outline: none;
+      font-family: var(--mono);
+    }
+    input[type="number"]:focus{ border-color: rgba(34,197,94,.55); }
+
+    .note{
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .toast{
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: rgba(10,19,34,.92);
+      border: 1px solid rgba(255,255,255,.16);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events:none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.show{ opacity: 1; transform: translateX(-50%) translateY(-2px); }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo" aria-hidden="true">CK</div>
+      <div class="titleWrap">
+        <h1>Calorie Killer</h1>
+        <p>Tap the circle to start/pause. Right side shows what’s next.</p>
+      </div>
+    </header>
+
+    <div class="main">
+      <!-- LEFT: Circle stopwatch -->
+      <section class="circleCard" aria-label="Stopwatch">
+        <div class="circle" id="circle" title="Tap to start/pause">
+          <div class="ring" id="ring"></div>
+          <div class="center">
+            <p class="time" id="timeText">00:00.0</p>
+            <div class="burned">
+              <span>Total</span>
+              <strong id="calText">0</strong>
+              <span>cal</span>
+            </div>
+            <div class="tapHint" id="tapHint">Tap to start</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn btnPrimary" id="btnStart" type="button">▶️ Start</button>
+          <button class="btn" id="btnPause" type="button">⏸ Pause</button>
+          <button class="btn" id="btnReset" type="button">⏹ Reset</button>
+          <button class="btn" id="btnCopy" type="button">📋 Copy</button>
+        </div>
+      </section>
+
+      <!-- RIGHT: Next up -->
+      <aside class="nextCard" aria-label="Next up">
+        <div class="nextInner">
+          <div class="nextTitle">
+            <h2>Next up</h2>
+            <div class="pill"><span>Est</span> <strong id="rateText">0.0</strong> <span>cal/min</span></div>
+          </div>
+
+          <div class="nextBox" id="nextBox">
+            <div class="nextName">
+              <div class="badge" id="nextEmoji">🎯</div>
+              <div class="nextMeta">
+                <p class="name" id="nextName">Enter a speed to begin</p>
+                <p class="desc" id="nextDesc">Once you’re “moving”, this will show the next thing you’ve burned off.</p>
+              </div>
+            </div>
+
+            <div class="nextStats">
+              <div class="stat">Need <strong id="needCals">—</strong> cal more</div>
+              <div class="stat">ETA <strong id="etaText">—</strong></div>
+              <div class="stat"><strong id="modeText">—</strong></div>
+            </div>
+          </div>
+
+          <div class="inputs">
+            <label>
+              Weight (kg)
+              <input id="weightInput" type="number" min="30" max="200" step="1" placeholder="75" />
+            </label>
+            <label>
+              Speed (km/h)
+              <input id="speedInput" type="number" min="0" max="25" step="0.1" placeholder="4.5" />
+            </label>
+          </div>
+
+          <div class="note">
+            Guestimate only — it’s meant to feel motivating, not clinically perfect.
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied</div>
+
+  <script>
+    /* =========================
+       Calorie Killer — Circle Stopwatch + Next Up
+       Inputs: weight + speed
+       ========================= */
+
+    const STORE = {
+      state: "ck_circle_state_v1",
+      inputs: "ck_circle_inputs_v1"
+    };
+
+    // Keep list small & satisfying (you can expand later)
+    const ITEMS = [
+      {emoji:"🍬", name:"Fun-size chocolate", cal: 80,  note:"Small sweet hit."},
+      {emoji:"🥤", name:"Can of soft drink",   cal: 140, note:"Regular 375ml."},
+      {emoji:"🍪", name:"Big cookie",          cal: 160, note:"Cafe cookie."},
+      {emoji:"🍟", name:"Small fries",         cal: 230, note:"Fast-food small."},
+      {emoji:"🍩", name:"Glazed donut",        cal: 240, note:"One donut."},
+      {emoji:"🍕", name:"Slice of pizza",      cal: 285, note:"Standard slice."},
+      {emoji:"🍔", name:"Cheeseburger",        cal: 300, note:"Basic burger."},
+      {emoji:"🧁", name:"Cupcake",             cal: 350, note:"Iced cupcake."},
+      {emoji:"🥪", name:"Ham & cheese sanga",  cal: 430, note:"Cafe style."},
+      {emoji:"🥤", name:"Milkshake",           cal: 500, note:"Medium."},
+      {emoji:"🍝", name:"Pasta (serve)",       cal: 600, note:"Typical bowl."},
+      {emoji:"🍛", name:"Curry + rice",        cal: 850, note:"Takeaway."},
+      {emoji:"🍕", name:"Small whole pizza",   cal: 1200, note:"Depends on toppings."}
+    ].sort((a,b)=>a.cal-b.cal);
+
+    // --- elements
+    const circle = document.getElementById("circle");
+    const ring = document.getElementById("ring");
+    const timeText = document.getElementById("timeText");
+    const calText = document.getElementById("calText");
+    const tapHint = document.getElementById("tapHint");
+
+    const btnStart = document.getElementById("btnStart");
+    const btnPause = document.getElementById("btnPause");
+    const btnReset = document.getElementById("btnReset");
+    const btnCopy  = document.getElementById("btnCopy");
+
+    const weightInput = document.getElementById("weightInput");
+    const speedInput  = document.getElementById("speedInput");
+
+    const rateText = document.getElementById("rateText");
+    const modeText = document.getElementById("modeText");
+    const nextEmoji = document.getElementById("nextEmoji");
+    const nextName  = document.getElementById("nextName");
+    const nextDesc  = document.getElementById("nextDesc");
+    const needCals  = document.getElementById("needCals");
+    const etaText   = document.getElementById("etaText");
+
+    const toast = document.getElementById("toast");
+
+    // --- stopwatch state
+    let running = false;
+    let startPerf = 0;
+    let elapsedMs = 0;
+    let tickTimer = null;
+
+    // --- helpers
+    function clamp(n, min, max){
+      n = Number.isFinite(n) ? n : min;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=>toast.classList.remove("show"), 1100);
+    }
+
+    function formatTime(ms){
+      ms = Math.max(0, Math.floor(ms));
+      const totalTenths = Math.floor(ms / 100);
+      const tenths = totalTenths % 10;
+
+      const totalSeconds = Math.floor(ms / 1000);
+      const s = totalSeconds % 60;
+
+      const totalMinutes = Math.floor(totalSeconds / 60);
+      const m = totalMinutes % 60;
+
+      const h = Math.floor(totalMinutes / 60);
+
+      const pad2 = (n)=>String(n).padStart(2,"0");
+      if(h > 0) return `${h}:${pad2(m)}:${pad2(s)}.${tenths}`;
+      return `${pad2(m)}:${pad2(s)}.${tenths}`;
+    }
+
+    // Speed → MET guestimate (simple but smooth)
+    function metFromSpeedKmh(v){
+      if(v <= 0) return { met: 0, label: "Not moving" };
+
+      // walking range
+      if(v < 6.5){
+        // 2 km/h ≈ 2.0 MET, 6.5 km/h ≈ 5.0 MET
+        const met = 2.0 + (v - 2.0) * (3.0 / 4.5);
+        return { met: clamp(met, 1.5, 5.0), label: "Walking" };
+      }
+
+      // running range
+      if(v < 12){
+        // 6.5 km/h ≈ 6.0 MET, 12 km/h ≈ 11.5 MET
+        const met = 6.0 + (v - 6.5) * (5.5 / 5.5);
+        return { met: clamp(met, 6.0, 11.5), label: "Running" };
+      }
+
+      // fast running
+      const met = 11.5 + (v - 12.0) * (7.5 / 8.0);
+      return { met: clamp(met, 11.5, 19.0), label: "Fast run" };
+    }
+
+    // kcal/min approx: MET * 3.5 * weightKg / 200
+    function rateFromInputs(){
+      const wRaw = Number(weightInput.value);
+      const sRaw = Number(speedInput.value);
+
+      const weightKg = Number.isFinite(wRaw) ? clamp(wRaw, 30, 200) : 75;
+      const speed = Number.isFinite(sRaw) ? clamp(sRaw, 0, 25) : 0;
+
+      const { met, label } = metFromSpeedKmh(speed);
+      const kcalPerMin = (met * 3.5 * weightKg) / 200;
+
+      return { rate: clamp(kcalPerMin, 0, 45), label };
+    }
+
+    function getElapsedMs(){
+      if(!running) return elapsedMs;
+      const delta = performance.now() - startPerf;
+      return elapsedMs + Math.max(0, delta);
+    }
+
+    function calcBurned(ms, rateCalPerMin){
+      return (ms / 60000) * rateCalPerMin;
+    }
+
+    function setRingProgress(burned){
+      // purely visual: loop every 300 calories so it always moves
+      const cycle = 300;
+      const within = burned % cycle;
+      const pct = cycle > 0 ? (within / cycle) : 0;
+      const deg = Math.max(0, Math.min(360, pct * 360));
+      ring.style.setProperty("--p", `${deg}deg`);
+    }
+
+    function updateNextUp(burned, rate, label){
+      rateText.textContent = rate.toFixed(1);
+      modeText.textContent = label;
+
+      if(rate <= 0){
+        nextEmoji.textContent = "🎯";
+        nextName.textContent = "Enter a speed to begin";
+        nextDesc.textContent = "Once you’re moving, this shows the next thing you’ve burned off.";
+        needCals.textContent = "—";
+        etaText.textContent = "—";
+        return;
+      }
+
+      const next = ITEMS.find(it => it.cal > burned) || null;
+
+      if(!next){
+        nextEmoji.textContent = "🏁";
+        nextName.textContent = "You cleared the list";
+        nextDesc.textContent = "Add bigger targets later if you want.";
+        needCals.textContent = "0";
+        etaText.textContent = "now";
+        return;
+      }
+
+      const more = Math.max(0, next.cal - burned);
+      const secs = rate > 0 ? Math.max(0, Math.ceil((more / rate) * 60)) : Infinity;
+
+      nextEmoji.textContent = next.emoji;
+      nextName.textContent = next.name;
+      nextDesc.textContent = next.note || "";
+      needCals.textContent = String(Math.ceil(more));
+      etaText.textContent = Number.isFinite(secs) ? `~${secs}s` : "—";
+    }
+
+    function save(){
+      const state = {
+        running,
+        elapsedMs,
+        startedAt: running ? Date.now() : null
+      };
+      localStorage.setItem(STORE.state, JSON.stringify(state));
+
+      localStorage.setItem(STORE.inputs, JSON.stringify({
+        weight: weightInput.value,
+        speed: speedInput.value
+      }));
+    }
+
+    function load(){
+      try{
+        const inp = JSON.parse(localStorage.getItem(STORE.inputs) || "null");
+        if(inp && typeof inp === "object"){
+          if(typeof inp.weight === "string") weightInput.value = inp.weight;
+          if(typeof inp.speed === "string") speedInput.value = inp.speed;
+        }
+      }catch{}
+
+      const raw = localStorage.getItem(STORE.state);
+      if(!raw) return;
+
+      try{
+        const st = JSON.parse(raw);
+        if(st && typeof st === "object"){
+          elapsedMs = Number.isFinite(st.elapsedMs) ? Math.max(0, st.elapsedMs) : 0;
+
+          if(st.running && Number.isFinite(st.startedAt)){
+            const delta = Date.now() - st.startedAt;
+            if(delta > 0) elapsedMs += delta;
+            running = false;
+            start();
+          }
+        }
+      }catch{}
+    }
+
+    function render(){
+      const ms = getElapsedMs();
+      const est = rateFromInputs();
+      const burned = calcBurned(ms, est.rate);
+
+      timeText.textContent = formatTime(ms);
+      calText.textContent = String(Math.floor(burned));
+
+      setRingProgress(burned);
+      updateNextUp(burned, est.rate, est.label);
+
+      if(running){
+        tapHint.textContent = "Tap to pause";
+        btnStart.disabled = true;
+        btnStart.style.opacity = ".55";
+      }else{
+        tapHint.textContent = ms > 0 ? "Tap to resume" : "Tap to start";
+        btnStart.disabled = false;
+        btnStart.style.opacity = "1";
+      }
+
+      save();
+    }
+
+    function start(){
+      if(running) return;
+      running = true;
+      startPerf = performance.now();
+      if(tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(render, 120);
+      render();
+    }
+
+    function pause(){
+      if(!running) return;
+      const delta = performance.now() - startPerf;
+      elapsedMs += Math.max(0, delta);
+      running = false;
+      if(tickTimer) clearInterval(tickTimer);
+      tickTimer = null;
+      render();
+    }
+
+    function resetAll(){
+      running = false;
+      if(tickTimer) clearInterval(tickTimer);
+      tickTimer = null;
+      elapsedMs = 0;
+      localStorage.removeItem(STORE.state);
+      render();
+      showToast("Reset");
+    }
+
+    async function copySummary(){
+      const ms = getElapsedMs();
+      const est = rateFromInputs();
+      const burned = Math.floor(calcBurned(ms, est.rate));
+      const next = ITEMS.find(it => it.cal > burned) || null;
+
+      const lines = [];
+      lines.push("Calorie Killer");
+      lines.push(`Time: ${formatTime(ms)}`);
+      lines.push(`Estimated burned: ${burned} cal`);
+      lines.push(`Rate: ${est.rate.toFixed(1)} cal/min (${est.label})`);
+      if(next){
+        lines.push(`Next: ${next.name} (need ~${Math.ceil(next.cal - burned)} more cal)`);
+      }else{
+        lines.push("Next: cleared list");
+      }
+      const text = lines.join("\n");
+
+      try{
+        await navigator.clipboard.writeText(text);
+        showToast("Copied");
+      }catch{
+        showToast("Copy failed");
+      }
+    }
+
+    // --- events
+    circle.addEventListener("click", ()=> running ? pause() : start());
+    btnStart.addEventListener("click", start);
+    btnPause.addEventListener("click", pause);
+    btnReset.addEventListener("click", resetAll);
+    btnCopy.addEventListener("click", copySummary);
+
+    weightInput.addEventListener("input", render);
+    speedInput.addEventListener("input", render);
+
+    window.addEventListener("keydown", (e)=>{
+      if(e.code === "Space"){
+        e.preventDefault();
+        running ? pause() : start();
+      }
+      if(e.key === "r" || e.key === "R"){
+        const tag = document.activeElement && document.activeElement.tagName;
+        if(tag !== "INPUT" && tag !== "TEXTAREA") resetAll();
+      }
+    });
+
+    // init
+    load();
+    render();
+  </script>
+</body>
+</html>
